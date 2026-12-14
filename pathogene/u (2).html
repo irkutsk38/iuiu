@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="ru" class="h-full bg-slate-950" id="htmlRoot">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>СППР «PathoGene AI» — Геномный аналитический комплекс</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            900: '#1e3a8a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: var(--sb-track, #0f172a);
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: var(--sb-thumb, #334155);
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: var(--sb-thumb-hover, #475569);
+        }
+    </style>
+</head>
+<body class="h-full text-slate-100 bg-slate-950 flex flex-col font-sans antialiased selection:bg-blue-500 selection:text-white transition-colors duration-200" id="appBody">
+
+    <!-- МОДАЛЬНОЕ ОКНО АВТОРИЗАЦИИ -->
+    <div id="authModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md px-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-8 shadow-2xl space-y-6">
+            <div class="text-center space-y-2">
+                <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-blue-600 to-cyan-400 flex items-center justify-center shadow-lg shadow-blue-500/20 mx-auto">
+                    <i class="fa-solid fa-dna text-white text-2xl"></i>
+                </div>
+                <h2 class="text-xl font-bold text-white tracking-tight">Вход в PathoGene AI</h2>
+                <p class="text-xs text-slate-400">СППР клинической идентификации патогенных вариантов</p>
+            </div>
+
+            <!-- Уведомление об ошибке авторизации -->
+            <div id="authErrorAlert" class="hidden bg-red-500/10 border border-red-500/30 text-red-400 text-xs p-3 rounded-xl flex items-center gap-2">
+                <i class="fa-solid fa-circle-exclamation text-sm flex-shrink-0"></i>
+                <span id="authErrorMessage">Неверный логин или пароль! Попробуйте снова.</span>
+            </div>
+
+            <form onsubmit="handleLogin(event)" class="space-y-4">
+                <div class="space-y-1">
+                    <label class="text-xs font-semibold text-slate-400 uppercase">Роль в системе</label>
+                    <select id="loginRoleSelect" class="w-full bg-slate-950 border border-slate-800 text-slate-200 text-xs rounded-xl px-4 py-3 focus:outline-none focus:border-blue-500">
+                        <option value="genetics">Врач-генетик / Лаборант</option>
+                        <option value="admin">Администратор системы</option>
+                    </select>
+                </div>
+
+                <div class="space-y-1">
+                    <label class="text-xs font-semibold text-slate-400 uppercase">Корпоративный Email / Логин</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-slate-500"><i class="fa-solid fa-user"></i></span>
+                        <input type="text" id="loginUsername" required placeholder="name@pathogene.ai" class="w-full bg-slate-950 border border-slate-800 text-slate-200 text-xs rounded-xl pl-10 pr-4 py-3 focus:outline-none focus:border-blue-500" value="doctor@pathogene.ai">
+                    </div>
+                </div>
+
+                <div class="space-y-1">
+                    <label class="text-xs font-semibold text-slate-400 uppercase">Пароль</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-slate-500"><i class="fa-solid fa-lock"></i></span>
+                        <input type="password" id="loginPassword" required placeholder="••••••••" class="w-full bg-slate-950 border border-slate-800 text-slate-200 text-xs rounded-xl pl-10 pr-4 py-3 focus:outline-none focus:border-blue-500" value="password123">
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs py-3 rounded-xl transition shadow-lg shadow-blue-600/20">
+                    Войти в систему
+                </button>
+            </form>
+
+            <div class="bg-slate-950/60 border border-slate-800/80 p-3.5 rounded-xl text-[11px] text-slate-400 space-y-1">
+                <div class="font-semibold text-slate-300">💡 Быстрые подсказки:</div>
+                <div>• Врач-генетик: <code class="text-blue-400">doctor@pathogene.ai</code> / <code class="text-slate-200">password123</code></div>
+                <div>• Администратор: <code class="text-blue-400">admin@pathogene.ai</code> / <code class="text-slate-200">adminpassword</code></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Топбар (Header) -->
+    <header class="bg-slate-900/90 backdrop-blur border-b border-slate-800 sticky top-0 z-40 px-6 py-3.5 flex justify-between items-center transition-colors">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-cyan-400 flex items-center justify-center shadow-lg shadow-blue-500/20">
+                <i class="fa-solid fa-dna text-white text-xl"></i>
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="font-bold text-lg text-white tracking-tight">PathoGene AI</h1>
+                    <span class="bg-blue-500/10 border border-blue-500/30 text-blue-400 text-[10px] font-semibold px-2 py-0.5 rounded-full">PoC v1.0</span>
+                </div>
+                <p class="text-xs text-slate-400">СППР клинической идентификации патогенных генетических вариантов</p>
+            </div>
+        </div>
+        
+        <!-- Панель статуса, профиля и темы -->
+        <div class="flex items-center gap-4">
+            <!-- Статусы сервисов -->
+            <div class="hidden lg:flex items-center gap-4 text-xs bg-slate-950/60 border border-slate-800 px-3.5 py-1.5 rounded-lg">
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span class="text-slate-400">Ensembl API: <strong class="text-slate-200 font-normal">Online</strong></span>
+                </div>
+                <div class="w-px h-3 bg-slate-800"></div>
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span class="text-slate-400">ClinVar API: <strong class="text-slate-200 font-normal">Online</strong></span>
+                </div>
+            </div>
+
+            <!-- Кнопка переключения темы -->
+            <button onclick="toggleTheme()" class="w-9 h-9 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 flex items-center justify-center transition" title="Переключить тему">
+                <i id="themeIcon" class="fa-solid fa-moon text-sm"></i>
+            </button>
+
+            <!-- Блок профиля и выхода -->
+            <div class="flex items-center gap-3 bg-slate-900 border border-slate-800 pl-3 pr-2 py-1.5 rounded-xl">
+                <div class="text-right">
+                    <div id="currentUserLabel" class="text-xs font-semibold text-slate-200">Иван Иванов</div>
+                    <div id="currentRoleLabel" class="text-[10px] text-blue-400 font-medium">Врач-генетик</div>
+                </div>
+                <button onclick="logout()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-red-500/20 hover:text-red-400 text-slate-400 flex items-center justify-center transition" title="Выйти из системы">
+                    <i class="fa-solid fa-right-from-bracket text-xs"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Главный рабочий макет -->
+    <div class="flex-1 flex overflow-hidden">
+        
+        <!-- Сайдбар навигации -->
+        <aside class="w-64 bg-slate-900 border-r border-slate-800 p-4 flex flex-col justify-between flex-shrink-0 transition-colors">
+            <div class="space-y-1">
+                <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider px-3 mb-2">Основное меню</div>
+                
+                <button onclick="switchTab('homeTab')" id="nav-homeTab" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-blue-600/10 border border-blue-500/30 text-blue-400 font-medium text-sm transition">
+                    <span class="flex items-center gap-3"><i class="fa-solid fa-house w-4"></i> Главная / Инфо</span>
+                </button>
+
+                <button onclick="switchTab('uploadTab')" id="nav-uploadTab" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-slate-400 hover:bg-slate-800/60 hover:text-slate-200 font-medium text-sm transition">
+                    <span class="flex items-center gap-3"><i class="fa-solid fa-cloud-arrow-up w-4"></i> Загрузка VCF</span>
+                    <i class="fa-solid fa-chevron-right text-xs opacity-60"></i>
+                </button>
+
+                <button onclick="switchTab('resultsTab')" id="nav-resultsTab" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-slate-400 hover:bg-slate-800/60 hover:text-slate-200 font-medium text-sm transition">
+                    <span class="flex items-center gap-3"><i class="fa-solid fa-microscope w-4"></i> Анализ & ACMG</span>
+                    <span id="badge-count" class="hidden bg-red-500/20 text-red-400 text-xs font-bold px-2 py-0.5 rounded-full border border-red-500/30">3</span>
+                </button>
+
+                <button onclick="switchTab('reportTab')" id="nav-reportTab" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-slate-400 hover:bg-slate-800/60 hover:text-slate-200 font-medium text-sm transition">
+                    <span class="flex items-center gap-3"><i class="fa-solid fa-file-medical w-4"></i> Отчет врачу</span>
+                </button>
+
+                <!-- Админская секция -->
+                <div id="adminMenuSection" class="hidden pt-6 mt-4 border-t border-slate-800 space-y-1">
+                    <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider px-3 mb-2">Администрирование</div>
+                    
+                    <button onclick="switchTab('ragTab')" id="nav-ragTab" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-slate-400 hover:bg-slate-800/60 hover:text-slate-200 font-medium text-sm transition">
+                        <span class="flex items-center gap-3"><i class="fa-solid fa-database w-4"></i> База знания RAG</span>
+                    </button>
+                    
+                    <button onclick="switchTab('settingsTab')" id="nav-settingsTab" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-slate-400 hover:bg-slate-800/60 hover:text-slate-200 font-medium text-sm transition">
+                        <span class="flex items-center gap-3"><i class="fa-solid fa-sliders w-4"></i> ML & API Пороги</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Футер сайдбара -->
+            <div class="bg-slate-950/80 border border-slate-800/80 p-3 rounded-xl text-xs space-y-1">
+                <div class="text-slate-400 flex justify-between"><span>Модель ML:</span> <strong class="text-slate-200 font-normal">CatBoost v1.2</strong></div>
+                <div class="text-slate-400 flex justify-between"><span>Оркестрация:</span> <strong class="text-slate-200 font-normal">LangGraph</strong></div>
+                <div class="text-slate-400 flex justify-between"><span>Локация:</span> <strong class="text-emerald-400 font-normal">On-Premise</strong></div>
+            </div>
+        </aside>
+
+        <!-- Основной контент (Dynamic View Area) -->
+        <main class="flex-1 overflow-y-auto custom-scrollbar p-8 bg-slate-950 transition-colors">
+            
+            <!-- ГЛАВНОЕ МЕНЮ ПОЛЬЗОВАТЕЛЯ (ВКЛАДКА HOME) -->
+            <section id="homeTab" class="tab-content max-w-5xl mx-auto space-y-6">
+                
+                <!-- Приветствие и карточка профиля -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl relative overflow-hidden">
+                    <div class="absolute -right-10 -bottom-10 w-48 h-48 bg-blue-600/10 rounded-full blur-3xl pointer-events-none"></div>
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 relative z-10">
+                        <div class="flex items-center gap-4">
+                            <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-blue-600 to-cyan-400 flex items-center justify-center text-white text-2xl font-bold shadow-lg shadow-blue-500/20 flex-shrink-0">
+                                <i class="fa-solid fa-user-doctor"></i>
+                            </div>
+                            <div class="space-y-1">
+                                <div class="flex items-center gap-2">
+                                    <h2 id="welcomeUserName" class="text-xl font-bold text-white tracking-tight">Иван Иванов</h2>
+                                    <span class="bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> На смене
+                                    </span>
+                                </div>
+                                <p class="text-xs text-slate-400">Должность: <strong class="text-slate-200 font-normal">Врач-генетик высшей категории</strong> | Отделение клинической генетики</p>
+                                <p class="text-[11px] text-slate-500">ID Сотрудника: <code class="text-blue-400 font-mono">GEN-88042</code> | Доступ к базе ACMG/ClinVar: <strong class="text-slate-300 font-normal">Полный</strong></p>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap md:flex-col items-start md:items-end gap-2 text-xs border-t md:border-t-0 border-slate-800 pt-3 md:pt-0 w-full md:w-auto">
+                            <span class="text-slate-400">Текущий сеанс: <strong class="text-slate-200 font-mono">05.10.2026 14:35</strong></span>
+                            <span class="text-slate-400">IP-адрес: <strong class="text-slate-200 font-mono">192.168.1.104 (On-Premise)</strong></span>
+                            <span class="text-slate-400">Подпись: <strong class="text-emerald-400 font-mono">ЭЦП Действительна</strong></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Сводная статистика пользователя -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-slate-900 border border-slate-800 p-4 rounded-2xl space-y-1">
+                        <div class="flex justify-between items-center text-xs text-slate-400">
+                            <span>Проанализировано VCF</span>
+                            <i class="fa-solid fa-file-dna text-blue-400"></i>
+                        </div>
+                        <div id="statAnalyzedVcf" class="text-2xl font-bold text-white font-mono">142</div>
+                        <div class="text-[10px] text-slate-500">За текущий месяц (+12%)</div>
+                    </div>
+
+                    <div class="bg-slate-900 border border-slate-800 p-4 rounded-2xl space-y-1">
+                        <div class="flex justify-between items-center text-xs text-slate-400">
+                            <span>Выявлено патогенов</span>
+                            <i class="fa-solid fa-triangle-exclamation text-red-400"></i>
+                        </div>
+                        <div class="text-2xl font-bold text-red-400 font-mono">28</div>
+                        <div class="text-[10px] text-slate-500">Класс 4 и Class 5 (ACMG)</div>
+                    </div>
+
+                    <div class="bg-slate-900 border border-slate-800 p-4 rounded-2xl space-y-1">
+                        <div class="flex justify-between items-center text-xs text-slate-400">
+                            <span>Сформировано отчетов</span>
+                            <i class="fa-solid fa-file-medical text-emerald-400"></i>
+                        </div>
+                        <div class="text-2xl font-bold text-emerald-400 font-mono">119</div>
+                        <div class="text-[10px] text-slate-500">Подписано врачом</div>
+                    </div>
+
+                    <div class="bg-slate-900 border border-slate-800 p-4 rounded-2xl space-y-1">
+                        <div class="flex justify-between items-center text-xs text-slate-400">
+                            <span>Средняя точность RAG</span>
+                            <i class="fa-solid fa-brain text-purple-400"></i>
+                        </div>
+                        <div class="text-2xl font-bold text-purple-400 font-mono">98.4%</div>
+                        <div class="text-[10px] text-slate-500">Подтверждено валидацией</div>
+                    </div>
+                </div>
+
+                <!-- Панель быстрых действий и текущие задачи -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    
+                    <!-- Быстрый доступ -->
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3 md:col-span-1">
+                        <h3 class="font-bold text-white text-sm flex items-center gap-2">
+                            <i class="fa-solid fa-bolt text-amber-400"></i> Быстрые действия
+                        </h3>
+                        <div class="space-y-2 text-xs">
+                            <button onclick="switchTab('uploadTab')" class="w-full bg-blue-600/10 hover:bg-blue-600/20 border border-blue-500/30 text-blue-400 font-medium py-2.5 px-3 rounded-xl transition text-left flex items-center justify-between">
+                                <span><i class="fa-solid fa-cloud-arrow-up mr-2"></i> Загрузить новый VCF</span>
+                                <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                            </button>
+                            <button onclick="switchTab('resultsTab')" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium py-2.5 px-3 rounded-xl transition text-left flex items-center justify-between">
+                                <span><i class="fa-solid fa-microscope mr-2"></i> Открыть текущий анализ</span>
+                                <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                            </button>
+                            <button onclick="switchTab('reportTab')" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium py-2.5 px-3 rounded-xl transition text-left flex items-center justify-between">
+                                <span><i class="fa-solid fa-print mr-2"></i> Печать заключения</span>
+                                <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Активные задачи врача -->
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3 md:col-span-2">
+                        <h3 class="font-bold text-white text-sm flex items-center gap-2">
+                            <i class="fa-solid fa-list-check text-blue-400"></i> Очередь образцов на утверждение
+                        </h3>
+                        <div class="space-y-2 text-xs">
+                            <div class="bg-slate-950 p-3 rounded-xl border border-slate-800/80 flex items-center justify-between">
+                                <div class="space-y-0.5">
+                                    <div class="font-bold text-slate-200">Пациент № 4029 (WES) — <span class="text-red-400">BRCA1 Pathogenic</span></div>
+                                    <div class="text-[10px] text-slate-500">Загружен: Сегодня в 14:20 | Ожидает подписи заключения</div>
+                                </div>
+                                <button onclick="switchTab('reportTab')" class="bg-blue-600 hover:bg-blue-500 text-white font-semibold text-[11px] px-3 py-1.5 rounded-lg transition">
+                                    Проверить
+                                </button>
+                            </div>
+
+                            <div class="bg-slate-950 p-3 rounded-xl border border-slate-800/80 flex items-center justify-between">
+                                <div class="space-y-0.5">
+                                    <div class="font-bold text-slate-200">Пациент № 4030 (Panel) — <span class="text-amber-400">TP53 VUS</span></div>
+                                    <div class="text-[10px] text-slate-500">Загружен: Сегодня в 12:10 | Требуется ручная валидация ACMG</div>
+                                </div>
+                                <button onclick="switchTab('resultsTab')" class="bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-[11px] px-3 py-1.5 rounded-lg transition">
+                                    Анализ
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- ИСТОРИЯ РАНЕЕ ОТКРЫТЫХ И ПРОАНАЛИЗИРОВАННЫХ ФАЙЛОВ (НА ГЛАВНОМ МЕНЮ) -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl space-y-0">
+                    <div class="p-4 bg-slate-900/80 border-b border-slate-800 flex justify-between items-center text-xs">
+                        <span class="font-semibold text-slate-300"><i class="fa-solid fa-clock-rotate-left mr-1.5 text-blue-400"></i> История ранее открытых и проанализированных файлов</span>
+                        <div class="flex items-center gap-3">
+                            <span class="text-slate-500 hidden sm:inline">Автосохранение сеансов</span>
+                            <button onclick="clearHistory()" class="bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 px-2.5 py-1 rounded-lg text-[11px] font-medium transition flex items-center gap-1.5">
+                                <i class="fa-solid fa-trash-can text-[10px]"></i> Очистить историю
+                            </button>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead class="bg-slate-950 text-slate-400 border-b border-slate-800 uppercase font-semibold text-[10px] tracking-wider">
+                                <tr>
+                                    <th class="p-3.5">ID / Название файла</th>
+                                    <th class="p-3.5">Пациент</th>
+                                    <th class="p-3.5">Дата анализа</th>
+                                    <th class="p-3.5">Вариантов</th>
+                                    <th class="p-3.5">Статус</th>
+                                    <th class="p-3.5 text-right">Действие</th>
+                                </tr>
+                            </thead>
+                            <tbody id="historyTableBody" class="divide-y divide-slate-800/60 text-slate-300 font-mono text-[11px]">
+                                <tr class="hover:bg-slate-800/40 transition">
+                                    <td class="p-3.5 font-bold text-blue-400">P-4029-WES.vcf.gz</td>
+                                    <td class="p-3.5 font-sans">Пациент № 4029</td>
+                                    <td class="p-3.5 text-slate-400">05.10.2026, 14:20</td>
+                                    <td class="p-3.5">24 102</td>
+                                    <td class="p-3.5 font-sans"><span class="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded text-[10px]">Завершен</span></td>
+                                    <td class="p-3.5 text-right font-sans">
+                                        <button onclick="switchTab('resultsTab')" class="text-blue-400 hover:text-blue-300 font-medium">Открыть отчет <i class="fa-solid fa-arrow-right ml-1"></i></button>
+                                    </td>
+                                </tr>
+                                <tr class="hover:bg-slate-800/40 transition">
+                                    <td class="p-3.5 font-bold text-blue-400">Sample_TP53_cohort2.vcf</td>
+                                    <td class="p-3.5 font-sans">Пациент № 3812</td>
+                                    <td class="p-3.5 text-slate-400">03.10.2026, 11:05</td>
+                                    <td class="p-3.5">19 840</td>
+                                    <td class="p-3.5 font-sans"><span class="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded text-[10px]">Завершен</span></td>
+                                    <td class="p-3.5 text-right font-sans">
+                                        <button onclick="switchTab('resultsTab')" class="text-blue-400 hover:text-blue-300 font-medium">Открыть отчет <i class="fa-solid fa-arrow-right ml-1"></i></button>
+                                    </td>
+                                </tr>
+                                <tr class="hover:bg-slate-800/40 transition">
+                                    <td class="p-3.5 font-bold text-blue-400">BRCA_ panel_test_99.vcf</td>
+                                    <td class="p-3.5 font-sans">Пациент № 3750</td>
+                                    <td class="p-3.5 text-slate-400">28.09.2026, 09:45</td>
+                                    <td class="p-3.5">12 550</td>
+                                    <td class="p-3.5 font-sans"><span class="bg-amber-500/10 text-amber-400 border border-amber-500/20 px-2 py-0.5 rounded text-[10px]">Архив</span></td>
+                                    <td class="p-3.5 text-right font-sans">
+                                        <button onclick="switchTab('resultsTab')" class="text-blue-400 hover:text-blue-300 font-medium">Открыть отчет <i class="fa-solid fa-arrow-right ml-1"></i></button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- ВКЛАДКА 1: ЗАГРУЗКА И ИНГЕСТИЯ VCF -->
+            <section id="uploadTab" class="tab-content hidden max-w-5xl mx-auto space-y-6">
+                <div>
+                    <h2 class="text-2xl font-bold tracking-tight text-white">Загрузка и обработка VCF</h2>
+                    <p class="text-sm text-slate-400 mt-1">Загрузите геномные данные пациента для запуска 5-этапного конвейера обработки</p>
+                </div>
+
+                <!-- Drag & Drop Драгзона -->
+                <div class="border-2 border-dashed border-slate-700/80 hover:border-blue-500/80 rounded-2xl p-10 text-center bg-slate-900/40 hover:bg-slate-900/80 transition cursor-pointer group">
+                    <div class="w-16 h-16 rounded-2xl bg-blue-500/10 text-blue-400 border border-blue-500/20 flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition duration-300">
+                        <i class="fa-solid fa-cloud-arrow-up text-2xl"></i>
+                    </div>
+                    <h3 class="text-base font-semibold text-white mb-1">Выберите или перетащите файл секвенирования</h3>
+                    <p class="text-xs text-slate-400 mb-4">Поддерживаются форматы VCF или VCF.GZ (WES / WGS) до 500 МБ</p>
+                    <button class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-semibold px-4 py-2.5 rounded-xl transition">
+                        Обзор файлов
+                    </button>
+                </div>
+
+                <!-- Быстрый тестовый прогон -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                    <div class="space-y-1">
+                        <div class="flex items-center gap-2">
+                            <span class="bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[10px] font-bold px-2 py-0.5 rounded-md">Демо-режим</span>
+                            <h4 class="font-semibold text-white text-sm">Образец Пациента № 4029 (Предзагруженный VCF)</h4>
+                        </div>
+                        <p class="text-xs text-slate-400">Файл содержит 24 102 исходных геномных варианта (хромосомы chr17, chr13, chr3)</p>
+                    </div>
+                    <button onclick="startPipelineSimulation()" class="bg-blue-600 hover:bg-blue-500 text-white font-medium text-xs px-5 py-3 rounded-xl transition flex items-center gap-2 shadow-lg shadow-blue-600/20 flex-shrink-0">
+                        <i class="fa-solid fa-play"></i> Запустить конвейер анализа
+                    </button>
+                </div>
+
+                <!-- Статус процесса выполнения -->
+                <div id="pipelineStatus" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-6">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <h4 class="font-bold text-white text-sm">Выполнение конвейера обработки...</h4>
+                            <p id="pipelineStepText" class="text-xs text-blue-400 mt-0.5">Этап 1 из 5: Парсинг и отсечение шума CatBoost...</p>
+                        </div>
+                        <span id="pipelinePercent" class="text-xl font-bold font-mono text-blue-400">20%</span>
+                    </div>
+
+                    <!-- Прогресс бар -->
+                    <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                        <div id="progressBar" class="bg-gradient-to-r from-blue-600 to-cyan-400 h-full w-1/5 transition-all duration-500"></div>
+                    </div>
+
+                    <!-- Карточки шагов -->
+                    <div class="grid grid-cols-5 gap-2 pt-2">
+                        <div class="bg-slate-950 p-3 rounded-xl border border-blue-500/40 text-center space-y-1 shadow-sm">
+                            <div class="text-[10px] text-blue-400 font-bold">ЭТАП 1</div>
+                            <div class="text-xs text-slate-200 font-medium">CatBoost ML</div>
+                            <div class="text-[10px] text-emerald-400">QUAL/DP Фильтр</div>
+                        </div>
+                        <div id="step2-card" class="bg-slate-950/40 p-3 rounded-xl border border-slate-800 text-center space-y-1 opacity-50">
+                            <div class="text-[10px] text-slate-500 font-bold">ЭТАП 2</div>
+                            <div class="text-xs text-slate-200 font-medium">REST API</div>
+                            <div class="text-[10px] text-slate-400">Ensembl/ClinVar</div>
+                        </div>
+                        <div id="step3-card" class="bg-slate-950/40 p-3 rounded-xl border border-slate-800 text-center space-y-1 opacity-50">
+                            <div class="text-[10px] text-slate-500 font-bold">ЭТАП 3</div>
+                            <div class="text-xs text-slate-200 font-medium">ChromaDB</div>
+                            <div class="text-[10px] text-slate-400">RAG Контекст</div>
+                        </div>
+                        <div id="step4-card" class="bg-slate-950/40 p-3 rounded-xl border border-slate-800 text-center space-y-1 opacity-50">
+                            <div class="text-[10px] text-slate-500 font-bold">ЭТАП 4</div>
+                            <div class="text-xs text-slate-200 font-medium">LangGraph</div>
+                            <div class="text-[10px] text-slate-400">LLM Агенты</div>
+                        </div>
+                        <div id="step5-card" class="bg-slate-950/40 p-3 rounded-xl border border-slate-800 text-center space-y-1 opacity-50">
+                            <div class="text-[10px] text-slate-500 font-bold">ЭТАП 5</div>
+                            <div class="text-xs text-slate-200 font-medium">Streamlit UI</div>
+                            <div class="text-[10px] text-slate-400">Формирование</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ВКЛАДКА 2: РЕЗУЛЬТАТЫ ФИЛЬТРАЦИИ И КЛАССИФИКАЦИИ -->
+            <section id="resultsTab" class="tab-content hidden max-w-6xl mx-auto space-y-6">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-2xl font-bold tracking-tight text-white">Клиническая классификация вариантов</h2>
+                        <p class="text-sm text-slate-400 mt-0.5">Образец: <span class="text-slate-200 font-mono">Sample_BRCA1_P4029</span> | Из 24 102 вариантов отфильтровано: <strong class="text-blue-400">18 кандидатов</strong></p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <button onclick="switchTab('reportTab')" class="bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition flex items-center gap-2">
+                            <i class="fa-solid fa-file-medical"></i> Перейти к заключению
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Блок поиска по заболеванию и по гену -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col md:flex-row gap-4 items-center justify-between">
+                    <div class="flex flex-col md:flex-row gap-3 w-full">
+                        <div class="flex-1 space-y-1">
+                            <label class="text-[11px] font-semibold text-slate-400 uppercase">Фильтр по заболеванию (нозологии)</label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-400"><i class="fa-solid fa-stethoscope"></i></span>
+                                <select id="diseaseSelect" onchange="filterTable()" class="w-full bg-slate-950 border border-slate-800 text-slate-200 text-xs rounded-xl pl-9 pr-4 py-2.5 focus:outline-none focus:border-blue-500 appearance-none">
+                                    <option value="">Все заболевания (Все нозологии)</option>
+                                    <option value="hboc">Наследственный рак молочной железы и яичников (HBOC)</option>
+                                    <option value="li-fraumeni">Синдром Ли-Фраумени (Li-Fraumeni)</option>
+                                    <option value="vus">Неопределенное значение (VUS)</option>
+                                </select>
+                                <span class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-slate-400 text-xs"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                        </div>
+
+                        <div class="flex-1 space-y-1">
+                            <label class="text-[11px] font-semibold text-slate-400 uppercase">Поиск по гену</label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-400"><i class="fa-solid fa-dna"></i></span>
+                                <input type="text" id="geneSearchInput" oninput="filterTable()" placeholder="Введите ген (например, BRCA1, TP53)..." class="w-full bg-slate-950 border border-slate-800 text-slate-200 text-xs rounded-xl pl-9 pr-4 py-2.5 focus:outline-none focus:border-blue-500">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Таблица мутаций -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+                    <div class="p-4 bg-slate-900/80 border-b border-slate-800 flex justify-between items-center text-xs">
+                        <span class="font-semibold text-slate-300">Приоритетные кандидаты (Сортировка: Pathogenic $\rightarrow$ VUS)</span>
+                        <span class="text-slate-500">Первое поле: Классификация ACMG</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-xs" id="variantsTable">
+                            <thead class="bg-slate-950 text-slate-400 border-b border-slate-800 uppercase font-semibold text-[10px] tracking-wider">
+                                <tr>
+                                    <th class="p-4">Классификация ACMG (Первое поле)</th>
+                                    <th class="p-4">Ген</th>
+                                    <th class="p-4">Позиция (GRCh38)</th>
+                                    <th class="p-4">Замена (cDNA)</th>
+                                    <th class="p-4">CatBoost Скоринг</th>
+                                    <th class="p-4">NCBI ClinVar</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-800/60 font-mono">
+                                <tr class="bg-slate-900/40 text-[11px] font-semibold text-slate-400 uppercase tracking-wider font-sans">
+                                    <td colspan="6" class="px-4 py-2 text-red-400 border-t border-b border-red-500/20 bg-red-500/5"><i class="fa-solid fa-triangle-exclamation mr-1"></i> Патогенные варианты (Pathogenic)</td>
+                                </tr>
+                                <tr onclick="selectVariant(1)" id="row-1" data-disease="hboc" data-gene="BRCA1" data-class="pathogenic" class="hover:bg-slate-800/50 cursor-pointer transition bg-red-950/10 border-l-2 border-l-red-500">
+                                    <td class="p-4 font-sans"><span class="bg-red-600 text-white font-bold px-2.5 py-1 rounded-md text-[11px]">Pathogenic (PVS1+PM2)</span></td>
+                                    <td class="p-4 text-blue-400 font-bold font-sans">BRCA1</td>
+                                    <td class="p-4 text-slate-300">chr17:43044295</td>
+                                    <td class="p-4 text-amber-400 font-bold">c.5266dupC</td>
+                                    <td class="p-4">
+                                        <div class="flex items-center gap-2">
+                                            <span class="bg-red-500/10 text-red-400 border border-red-500/20 px-2 py-0.5 rounded font-bold">0.94</span>
+                                            <div class="w-12 bg-slate-800 h-1.5 rounded-full overflow-hidden"><div class="bg-red-500 h-full w-[94%]"></div></div>
+                                        </div>
+                                    </td>
+                                    <td class="p-4 font-sans text-red-400 font-medium"><i class="fa-solid fa-circle-exclamation mr-1"></i> Pathogenic</td>
+                                </tr>
+                                <tr onclick="selectVariant(2)" id="row-2" data-disease="li-fraumeni" data-gene="TP53" data-class="pathogenic" class="hover:bg-slate-800/50 cursor-pointer transition bg-red-950/10 border-l-2 border-l-red-500">
+                                    <td class="p-4 font-sans"><span class="bg-red-600 text-white font-bold px-2.5 py-1 rounded-md text-[11px]">Pathogenic (PS1+PP3)</span></td>
+                                    <td class="p-4 text-blue-400 font-bold font-sans">TP53</td>
+                                    <td class="p-4 text-slate-300">chr17:7675088</td>
+                                    <td class="p-4 text-amber-400 font-bold">c.743G>A</td>
+                                    <td class="p-4">
+                                        <div class="flex items-center gap-2">
+                                            <span class="bg-red-500/10 text-red-400 border border-red-500/20 px-2 py-0.5 rounded font-bold">0.81</span>
+                                            <div class="w-12 bg-slate-800 h-1.5 rounded-full overflow-hidden"><div class="bg-red-500 h-full w-[81%]"></div></div>
+                                        </div>
+                                    </td>
+                                    <td class="p-4 font-sans text-red-400 font-medium"><i class="fa-solid fa-circle-exclamation mr-1"></i> Pathogenic</td>
+                                </tr>
+
+                                <tr class="bg-slate-900/40 text-[11px] font-semibold text-slate-400 uppercase tracking-wider font-sans">
+                                    <td colspan="6" class="px-4 py-2 text-amber-400 border-t border-b border-amber-500/20 bg-amber-500/5"><i class="fa-solid fa-circle-question mr-1"></i> Варианты неопределенного значения (VUS)</td>
+                                </tr>
+                                <tr onclick="selectVariant(3)" id="row-3" data-disease="vus" data-gene="BRCA2" data-class="vus" class="hover:bg-slate-800/50 cursor-pointer transition">
+                                    <td class="p-4 font-sans"><span class="bg-amber-600/80 text-white font-bold px-2.5 py-1 rounded-md text-[11px]">VUS (PM2+PP3)</span></td>
+                                    <td class="p-4 text-blue-400 font-bold font-sans">BRCA2</td>
+                                    <td class="p-4 text-slate-300">chr13:32315474</td>
+                                    <td class="p-4 text-slate-300 font-bold">c.1813A>T</td>
+                                    <td class="p-4">
+                                        <div class="flex items-center gap-2">
+                                            <span class="bg-amber-500/10 text-amber-400 border border-amber-500/20 px-2 py-0.5 rounded font-bold">0.42</span>
+                                            <div class="w-12 bg-slate-800 h-1.5 rounded-full overflow-hidden"><div class="bg-amber-500 h-full w-[42%]"></div></div>
+                                        </div>
+                                    </td>
+                                    <td class="p-4 font-sans text-amber-400 font-medium"><i class="fa-solid fa-triangle-exclamation mr-1"></i> VUS</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Детальный разбор агента LangGraph -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+                    <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                        <div class="flex items-center gap-3">
+                            <div class="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-400 border border-blue-500/20 flex items-center justify-center">
+                                <i class="fa-solid fa-robot"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-white text-sm">Рассуждение ИИ-агента (LangGraph) & RAG Контекст</h3>
+                                <p class="text-xs text-slate-400">Выбран вариант: <span id="selected-var-name" class="text-blue-400 font-mono">BRCA1 (chr17:43044295 c.5266dupC)</span></p>
+                            </div>
+                        </div>
+                        <span class="text-[11px] bg-slate-800 text-slate-300 px-2.5 py-1 rounded-lg border border-slate-700">ChromaDB: 4 чанка загружено</span>
+                    </div>
+
+                    <div id="variant-detail-box" class="bg-slate-950 p-4 rounded-xl text-xs space-y-3 leading-relaxed border border-slate-800/80">
+                        <div class="text-slate-300">
+                            <strong class="text-white">Биологический эффект (Ensembl VEP):</strong> Мутация типа <code class="text-amber-400">frameshift_variant</code> (сдвиг рамки считывания) в 20-м экзоне гена BRCA1 (p.Gln1756Profs*74).
+                        </div>
+                        <div class="space-y-1">
+                            <strong class="text-white">Обоснование критериев ACMG:</strong>
+                            <ul class="list-disc pl-5 space-y-1 text-slate-400">
+                                <li><strong class="text-slate-200">PVS1 (Very Strong):</strong> Вариант со сдвигом рамки считывания приводит к преждевременному стоп-кодону и синтезу усеченного нефункционального белка BRCA1.</li>
+                                <li><strong class="text-slate-200">PM2 (Moderate):</strong> Крайне низкая частота аллеля в контрольной популяционной базе gnomAD ($f < 0.00001$).</li>
+                            </ul>
+                        </div>
+                        <div class="pt-2 border-t border-slate-900 flex justify-between items-center text-emerald-400 font-medium">
+                            <span>Связанная нозология: Наследственный рак молочной железы и яичников (HBOC)</span>
+                            <span class="text-xs text-slate-500">ACMG Status: 100% Pathogenic</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ВКЛАДКА 3: ГОТОВЫЙ МЕДИЦИНСКИЙ ОТЧЕТ -->
+            <section id="reportTab" class="tab-content hidden max-w-4xl mx-auto space-y-6">
+                <div class="flex justify-between items-center">
+                    <div>
+                        <h2 class="text-2xl font-bold tracking-tight text-white">Клиническое заключение</h2>
+                        <p class="text-sm text-slate-400 mt-0.5">Автоматически сформированный отчет для вклейки в медицинскую карту</p>
+                    </div>
+                    <button onclick="window.print()" class="bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition flex items-center gap-2">
+                        <i class="fa-solid fa-print"></i> Печать / Печать в PDF
+                    </button>
+                </div>
+
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-8 space-y-6 text-slate-200 text-xs leading-relaxed shadow-2xl">
+                    <div class="flex justify-between items-start border-b border-slate-800 pb-6">
+                        <div>
+                            <h3 class="text-lg font-bold text-white tracking-wide">МОЛЕКУЛЯРНО-ГЕНЕТИЧЕСКОЕ ЗАКЛЮЧЕНИЕ</h3>
+                            <p class="text-slate-400">Система поддержки принятия врачебных решений «PathoGene AI»</p>
+                        </div>
+                        <div class="text-right text-slate-400">
+                            <div>Дата анализа: <strong class="text-slate-200">05.10.2026</strong></div>
+                            <div>ID образца: <strong class="text-slate-200 font-mono">P-4029-WES</strong></div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-4 bg-slate-950 p-4 rounded-xl border border-slate-800/80">
+                        <div><span class="text-slate-500 block">Тип исследования:</span> <strong class="text-slate-200">WES (Полноэкзомное)</strong></div>
+                        <div><span class="text-slate-500 block">Секвенатор:</span> <strong class="text-slate-200">Illumina NovaSeq 6000</strong></div>
+                        <div><span class="text-slate-500 block">Среднее покрытие (Mean DP):</span> <strong class="text-slate-200">114x</strong></div>
+                    </div>
+
+                    <div class="space-y-3">
+                        <h4 class="text-sm font-bold text-white uppercase tracking-wider text-blue-400 border-b border-slate-800 pb-1">1. Выявленный патогенный вариант</h4>
+                        <div class="bg-red-950/20 border border-red-500/30 p-4 rounded-xl space-y-2">
+                            <div class="flex justify-between items-center">
+                                <span class="font-bold text-red-400 text-sm">Ген BRCA1 | chr17:43044295 | c.5266dupC</span>
+                                <span class="bg-red-600 text-white font-bold text-[10px] px-2 py-0.5 rounded">ПАТОГЕННЫЙ (CLASS 5)</span>
+                            </div>
+                            <p class="text-slate-300">
+                                В гетерозиготном состоянии обнаружена дупликация одного нуклеотида <code>c.5266dupC</code> в 20-м экзоне гена <i>BRCA1</i>. Данная мутация приводит к сдвигу рамки считывания с 1756 аминокислотного остатка и формированию преждевременного стоп-кодону (p.Gln1756Profs*74).
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <h4 class="text-sm font-bold text-white uppercase tracking-wider text-blue-400 border-b border-slate-800 pb-1">2. Обоснование по критериям ACMG/AMP</h4>
+                        <p class="text-slate-300">На основании работы RAG-модуля и базы знаний ClinVar подтверждены следующие критерии:</p>
+                        <ul class="list-disc pl-5 space-y-1 text-slate-400">
+                            <li><strong class="text-slate-200">PVS1:</strong> Нулл-вариант в гене, где потеря функции является признанным механизмом заболевания.</li>
+                            <li><strong class="text-slate-200">PM2:</strong> Вариант отсутствует или имеет крайне низкую частоту в контрольной выборке gnomAD.</li>
+                        </ul>
+                    </div>
+
+                    <div class="space-y-2 pt-2">
+                        <h4 class="text-sm font-bold text-white uppercase tracking-wider text-blue-400 border-b border-slate-800 pb-1">3. Клиническая корреляция</h4>
+                        <p class="text-slate-300">
+                            Выявленный вариант ассоциирован с высокими рисками развития <strong>наследственного рака молочной железы и яичников (HBOC)</strong>. Рекомендуется медико-генетическое консультирование пациента и скрининг родственников I степени родства.
+                        </p>
+                    </div>
+
+                    <div class="pt-6 border-t border-slate-800 flex justify-between items-end text-slate-500 text-[11px]">
+                        <div>Сгенерировано СППР PathoGene AI (CatBoost + RAG LangGraph)</div>
+                        <div>Подпись врача-генетика: ____________________</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ВКЛАДКА 4: БАЗА ЗНАНИЙ RAG (Только Админ) -->
+            <section id="ragTab" class="tab-content hidden max-w-5xl mx-auto space-y-6">
+                <div>
+                    <h2 class="text-2xl font-bold tracking-tight text-white">Управление векторной базой знаний (ChromaDB RAG)</h2>
+                    <p class="text-sm text-slate-400 mt-0.5">Администрирование руководств ACMG, клинических рекомендаций и индексация текстовых эмбеддингов</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl space-y-1">
+                        <div class="text-xs text-slate-400 font-medium">Всего векторных чанков</div>
+                        <div class="text-2xl font-bold text-blue-400 font-mono">1,420</div>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl space-y-1">
+                        <div class="text-xs text-slate-400 font-medium">Модель эмбеддингов</div>
+                        <div class="text-sm font-bold text-emerald-400 font-mono">sentence-transformers/all-MiniLM-L6-v2</div>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl space-y-1">
+                        <div class="text-xs text-slate-400 font-medium">Размерность вектора</div>
+                        <div class="text-2xl font-bold text-purple-400 font-mono">384 dim</div>
+                    </div>
+                </div>
+
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+                    <h3 class="font-bold text-white text-sm">Индексация новых гайдлайнов (PDF / TXT / Markdown)</h3>
+                    <div class="flex items-center gap-4">
+                        <input type="file" class="block w-full text-xs text-slate-400 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-500 cursor-pointer bg-slate-950 rounded-xl border border-slate-800"/>
+                        <button class="bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-xs px-5 py-2.5 rounded-xl transition flex-shrink-0">
+                            Переиндексировать
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ВКЛАДКА 5: НАСТРОЙКИ ML И API (Только Админ) -->
+            <section id="settingsTab" class="tab-content hidden max-w-4xl mx-auto space-y-6">
+                <div>
+                    <h2 class="text-2xl font-bold tracking-tight text-white">Параметры ML-моделей и интеграций</h2>
+                    <p class="text-sm text-slate-400 mt-0.5">Конфигурация порогов отсечения технического шума и подключения к внешним API</p>
+                </div>
+
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-6">
+                    <div class="space-y-3">
+                        <div class="flex justify-between items-center">
+                            <label class="font-bold text-white text-sm">Порог отсечения CatBoost (<code class="text-blue-400">pathogenic_prob</code> threshold):</label>
+                            <span id="threshold-val" class="text-blue-400 font-mono font-bold text-sm bg-blue-500/10 px-2 py-0.5 rounded border border-blue-500/20">0.30</span>
+                        </div>
+                        <input type="range" min="0.1" max="0.9" step="0.05" value="0.3" oninput="document.getElementById('threshold-val').innerText = parseFloat(this.value).toFixed(2)" class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-blue-500">
+                        <div class="flex justify-between text-[11px] text-slate-500">
+                            <span>0.10 (Максимальная полнота / High Recall)</span>
+                            <span>0.30 (Рекомендуемый баланс)</span>
+                            <span>0.90 (Высокая точность / Precision)</span>
+                        </div>
+                    </div>
+
+                    <div class="border-t border-slate-800 pt-6 space-y-4">
+                        <h4 class="font-bold text-white text-sm">Параметры подключения REST API</h4>
+                        <div class="grid grid-cols-2 gap-4 text-xs">
+                            <div class="space-y-1">
+                                <label class="text-slate-400">Ensembl VEP REST Endpoint:</label>
+                                <input type="text" value="https://rest.ensembl.org/vep/human/region/" class="w-full bg-slate-950 border border-slate-800 p-2.5 rounded-xl font-mono text-slate-300 focus:outline-none focus:border-blue-500"/>
+                            </div>
+                            <div class="space-y-1">
+                                <label class="text-slate-400">NCBI Entrez E-utilities Endpoint:</label>
+                                <input type="text" value="https://eutils.ncbi.nlm.nih.gov/entrez/eutils/" class="w-full bg-slate-950 border border-slate-800 p-2.5 rounded-xl font-mono text-slate-300 focus:outline-none focus:border-blue-500"/>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- JS Скрипт логики авторизации и приложения -->
+    <script>
+        // Допустимые учетные данные для каждой роли
+        const validCredentials = {
+            genetics: {
+                username: "doctor@pathogene.ai",
+                password: "password123"
+            },
+            admin: {
+                username: "admin@pathogene.ai",
+                password: "adminpassword"
+            }
+        };
+
+        // Обработка авторизации с проверкой учетных данных
+        function handleLogin(event) {
+            event.preventDefault();
+            const roleSelect = document.getElementById('loginRoleSelect').value;
+            const usernameInput = document.getElementById('loginUsername').value.trim();
+            const passwordInput = document.getElementById('loginPassword').value.trim();
+
+            const errorAlert = document.getElementById('authErrorAlert');
+            const errorMessage = document.getElementById('authErrorMessage');
+
+            // Скрываем прошлые ошибки
+            errorAlert.classList.add('hidden');
+
+            const validUser = validCredentials[roleSelect];
+
+            // Проверка логина и пароля
+            if (!validUser || usernameInput !== validUser.username || passwordInput !== validUser.password) {
+                errorMessage.innerText = "Неверный Email/Логин или пароль для выбранной роли!";
+                errorAlert.classList.remove('hidden');
+                return;
+            }
+
+            // При успешном входе обновляем данные профиля
+            const userLabel = document.getElementById('currentUserLabel');
+            const roleLabel = document.getElementById('currentRoleLabel');
+            const adminMenu = document.getElementById('adminMenuSection');
+
+            if (roleSelect === 'admin') {
+                userLabel.innerText = usernameInput || 'Администратор Системы';
+                roleLabel.innerText = 'Администратор';
+                adminMenu.classList.remove('hidden');
+            } else {
+                userLabel.innerText = usernameInput || 'Врач-генетик';
+		const welcomeName = document.getElementById('welcomeUserName');
+		if (welcomeName) welcomeName.innerText = usernameInput || 'Иван Иванов';
+                roleLabel.innerText = 'Врач-генетик';
+                adminMenu.classList.add('hidden');
+                switchTab('homeTab'); // При входе направляем на главную страницу
+            }
+
+            // Скрываем модальное окно входа при успешной авторизации
+            document.getElementById('authModal').classList.add('hidden');
+        }
+
+        // Выход из системы
+        function logout() {
+            document.getElementById('authModal').classList.remove('hidden');
+            document.getElementById('loginPassword').value = '';
+            document.getElementById('authErrorAlert').classList.add('hidden');
+        }
+
+        // Переключение тем
+        function toggleTheme() {
+            const htmlRoot = document.getElementById('htmlRoot');
+            const themeIcon = document.getElementById('themeIcon');
+            
+            if (htmlRoot.classList.contains('dark') || !htmlRoot.classList.contains('light')) {
+                htmlRoot.classList.remove('dark');
+                htmlRoot.classList.add('light');
+                document.body.classList.remove('bg-slate-950', 'text-slate-100');
+                document.body.classList.add('bg-white', 'text-slate-900');
+                themeIcon.className = "fa-solid fa-sun text-sm";
+            } else {
+                htmlRoot.classList.remove('light');
+                htmlRoot.classList.add('dark');
+                document.body.classList.remove('bg-white', 'text-slate-900');
+                document.body.classList.add('bg-slate-950', 'text-slate-100');
+                themeIcon.className = "fa-solid fa-moon text-sm";
+            }
+        }
+
+        // Фильтрация таблицы по заболеванию и гену
+        function filterTable() {
+            const diseaseFilter = document.getElementById('diseaseSelect').value.toLowerCase();
+            const geneFilter = document.getElementById('geneSearchInput').value.toLowerCase();
+            
+            const table = document.getElementById('variantsTable');
+            const rows = table.querySelectorAll('tbody tr[data-gene]');
+
+            rows.forEach(row => {
+                const rowDisease = row.getAttribute('data-disease').toLowerCase();
+                const rowGene = row.getAttribute('data-gene').toLowerCase();
+
+                const matchDisease = !diseaseFilter || rowDisease === diseaseFilter;
+                const matchGene = !geneFilter || rowGene.includes(geneFilter);
+
+                if (matchDisease && matchGene) {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        }
+
+        // Функция очистки всей истории файлов
+        function clearHistory() {
+            const tbody = document.getElementById('historyTableBody');
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="6" class="p-8 text-center text-slate-500 italic font-sans">
+                        <i class="fa-solid fa-box-open text-2xl mb-2 block opacity-40"></i>
+                        История анализов и обработанных VCF-файлов пуста
+                    </td>
+                </tr>
+            `;
+            // Обнуляем показатель в карточке статистики
+            const statBadge = document.getElementById('statAnalyzedVcf');
+            if (statBadge) statBadge.innerText = '0';
+        }
+
+        // Переключение вкладок
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(tabId).classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.className = "nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-slate-400 hover:bg-slate-800/60 hover:text-slate-200 font-medium text-sm transition";
+            });
+
+            const activeBtn = document.getElementById('nav-' + tabId);
+            if (activeBtn) {
+                activeBtn.className = "nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-blue-600/10 border border-blue-500/30 text-blue-400 font-medium text-sm transition";
+            }
+        }
+
+        // Симулятор выполнения пайплайна
+        function startPipelineSimulation() {
+            const statusBox = document.getElementById('pipelineStatus');
+            const progressBar = document.getElementById('progressBar');
+            const percentText = document.getElementById('pipelinePercent');
+            const stepText = document.getElementById('pipelineStepText');
+
+            statusBox.classList.remove('hidden');
+            
+            let progress = 20;
+            progressBar.style.width = '20%';
+
+            setTimeout(() => {
+                progress = 40;
+                progressBar.style.width = '40%';
+                percentText.innerText = '40%';
+                stepText.innerText = 'Этап 2 из 5: Запрос к Ensembl VEP & NCBI ClinVar API...';
+                document.getElementById('step2-card').classList.remove('opacity-50');
+            }, 800);
+
+            setTimeout(() => {
+                progress = 65;
+                progressBar.style.width = '65%';
+                percentText.innerText = '65%';
+                stepText.innerText = 'Этап 3 из 5: Поиск контекста в ChromaDB (RAG)...';
+                document.getElementById('step3-card').classList.remove('opacity-50');
+            }, 1600);
+
+            setTimeout(() => {
+                progress = 85;
+                progressBar.style.width = '85%';
+                percentText.innerText = '85%';
+                stepText.innerText = 'Этап 4 из 5: Выполнение рассуждений LLM-агента (ACMG)...';
+                document.getElementById('step4-card').classList.remove('opacity-50');
+            }, 2400);
+
+            setTimeout(() => {
+                progress = 100;
+                progressBar.style.width = '100%';
+                percentText.innerText = '100%';
+                stepText.innerText = 'Готово! Анализ завершен.';
+                document.getElementById('step5-card').classList.remove('opacity-50');
+                document.getElementById('badge-count').classList.remove('hidden');
+                
+                setTimeout(() => {
+                    switchTab('resultsTab');
+                }, 500);
+            }, 3200);
+        }
+
+        // Интерактивный выбор мутации из таблицы
+        function selectVariant(id) {
+            const detailBox = document.getElementById('variant-detail-box');
+            const nameSpan = document.getElementById('selected-var-name');
+
+            document.querySelectorAll('tbody tr[data-gene]').forEach(tr => tr.classList.remove('bg-red-950/10', 'border-l-2', 'border-l-red-500'));
+            document.getElementById('row-' + id).classList.add('bg-red-950/10', 'border-l-2', 'border-l-red-500');
+
+            if (id === 1) {
+                nameSpan.innerText = "BRCA1 (chr17:43044295 c.5266dupC)";
+                detailBox.innerHTML = `
+                    <div class="text-slate-300">
+                        <strong class="text-white">Биологический эффект (Ensembl VEP):</strong> Мутация типа <code class="text-amber-400">frameshift_variant</code> (сдвиг рамки считывания) в 20-м экзоне гена BRCA1 (p.Gln1756Profs*74).
+                    </div>
+                    <div class="space-y-1">
+                        <strong class="text-white">Обоснование критериев ACMG:</strong>
+                        <ul class="list-disc pl-5 space-y-1 text-slate-400">
+                            <li><strong class="text-slate-200">PVS1 (Very Strong):</strong> Вариант со сдвигом рамки считывания приводит к преждевременному стоп-кодону и синтезу усеченного нефункционального белка BRCA1.</li>
+                            <li><strong class="text-slate-200">PM2 (Moderate):</strong> Крайне низкая частота аллеля в контрольной популяционной базе gnomAD ($f < 0.00001$).</li>
+                        </ul>
+                    </div>
+                    <div class="pt-2 border-t border-slate-900 flex justify-between items-center text-emerald-400 font-medium">
+                        <span>Связанная нозология: Наследственный рак молочной железы и яичников (HBOC)</span>
+                        <span class="text-xs text-slate-500">ACMG Status: 100% Pathogenic</span>
+                    </div>
+                `;
+            } else if (id === 2) {
+                nameSpan.innerText = "TP53 (chr17:7675088 c.743G>A)";
+                detailBox.innerHTML = `
+                    <div class="text-slate-300">
+                        <strong class="text-white">Биологический эффект (Ensembl VEP):</strong> Мутация типа <code class="text-amber-400">missense_variant</code> (замена аминокислоты p.Arg248Gln) в ДНК-связывающем домене белка p53.
+                    </div>
+                    <div class="space-y-1">
+                        <strong class="text-white">Обоснование критериев ACMG:</strong>
+                        <ul class="list-disc pl-5 space-y-1 text-slate-400">
+                            <li><strong class="text-slate-200">PS1 (Strong):</strong> В базе ClinVar зафиксирована та же самая аминокислотная замена с установленным патогенным статусом.</li>
+                            <li><strong class="text-slate-200">PP3 (Supporting):</strong> Все алгоритмы in silico (SIFT, PolyPhen-2, CADD) единодушно предсказывают повреждающий эффект.</li>
+                        </ul>
+                    </div>
+                    <div class="pt-2 border-t border-slate-900 flex justify-between items-center text-emerald-400 font-medium">
+                        <span>Связанная нозология: Синдром Ли-Фраумени (Li-Fraumeni syndrome)</span>
+                        <span class="text-xs text-slate-500">ACMG Status: Pathogenic</span>
+                    </div>
+                `;
+            } else if (id === 3) {
+                nameSpan.innerText = "BRCA2 (chr13:32315474 c.1813A>T)";
+                detailBox.innerHTML = `
+                    <div class="text-slate-300">
+                        <strong class="text-white">Биологический эффект (Ensembl VEP):</strong> Вариант типа <code class="text-slate-500">missense_variant</code> (p.Asn605Tyr).
+                    </div>
+                    <div class="space-y-1">
+                        <strong class="text-white">Обоснование критериев ACMG:</strong>
+                        <ul class="list-disc pl-5 space-y-1 text-slate-400">
+                            <li><strong class="text-slate-200">PM2 (Moderate):</strong> Редкий вариант в популяции.</li>
+                            <li><strong class="text-slate-200">Противоречивые данные:</strong> В ClinVar имеются противоречивые записи (Uncertain Significance). Недостаточно функциональных исследований.</li>
+                        </ul>
+                    </div>
+                    <div class="pt-2 border-t border-slate-900 flex justify-between items-center text-amber-400 font-medium">
+                        <span>Связанная нозология: Неопределенное значение (VUS)</span>
+                        <span class="text-xs text-slate-500">Требуется дополнительный анализ</span>
+                    </div>
+                `;
+            }
+        }
+
+        // При загрузке страницы по умолчанию показываем главную вкладку
+        window.addEventListener('DOMContentLoaded', () => {
+            switchTab('homeTab');
+        });
+    </script>
+</body>
+</html>
